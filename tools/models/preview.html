@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>小王子资产预览</title>
+<style>
+    html, body { margin: 0; background: #39424b; }
+    canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="view" width="420" height="420"></canvas>
+<script src="/frontend-clean/js/vendor/three/three.min.js"></script>
+<script src="/tools/models/GLTFLoader.js"></script>
+<script>
+    // 单可见画布 + 单视角渲染，避免上下文丢失与异步合成问题。
+    const renderer = new THREE.WebGLRenderer({
+        canvas: document.getElementById('view'),
+        antialias: true,
+        preserveDrawingBuffer: true
+    });
+    renderer.setSize(420, 420, false);
+    renderer.setPixelRatio(1);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#39424b');
+    scene.add(new THREE.HemisphereLight('#ffffff', '#4a4a4a', 0.85));
+
+    const keyLight = new THREE.DirectionalLight('#fff3e0', 1.15);
+    keyLight.position.set(3, 5, 4);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight('#cfe4ff', 0.4);
+    fillLight.position.set(-4, 2, -3);
+    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight('#ffffff', 0.35);
+    rimLight.position.set(0, 3, -5);
+    scene.add(rimLight);
+
+    const loader = new THREE.GLTFLoader();
+    let currentObject = null;
+    let camera = null;
+
+    /** 加载 GLB 并依据包围盒自动取景 */
+    window.loadModel = function (url) {
+        return new Promise((resolve, reject) => {
+            loader.load(url, gltf => {
+                if (currentObject) scene.remove(currentObject);
+                currentObject = gltf.scene;
+                scene.add(currentObject);
+                const box = new THREE.Box3().setFromObject(currentObject);
+                const size = box.getSize(new THREE.Vector3());
+                const center = box.getCenter(new THREE.Vector3());
+                const radius = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+                camera = new THREE.PerspectiveCamera(34, 1, radius * 0.01, radius * 40);
+                window.__frame = {
+                    center: center.toArray(),
+                    distance: (radius / Math.tan((34 * Math.PI / 180) / 2)) * 1.45
+                };
+                resolve({
+                    meshes: (() => { let n = 0; currentObject.traverse(o => { if (o.isMesh) n++; }); return n; })(),
+                    size: size.toArray().map(v => Number(v.toFixed(3)))
+                });
+            }, undefined, reject);
+        });
+    };
+
+    /** 渲染指定朝向并返回 PNG dataURL */
+    window.capture = function (angle, elevation) {
+        const center = new THREE.Vector3().fromArray(window.__frame.center);
+        const distance = window.__frame.distance;
+        const dir = new THREE.Vector3(Math.sin(angle), elevation === undefined ? 0.36 : elevation, Math.cos(angle)).normalize();
+        camera.position.copy(center).addScaledVector(dir, distance);
+        camera.lookAt(center);
+        renderer.render(scene, camera);
+        return {
+            data: renderer.domElement.toDataURL('image/png'),
+            calls: renderer.info.render.calls,
+            triangles: renderer.info.render.triangles,
+            contextLost: renderer.getContext().isContextLost()
+        };
+    };
+
+    window.__ready = true;
+</script>
+</body>
+</html>

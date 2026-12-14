@@ -1,0 +1,349 @@
+/* 《小王子》3D 世界 HUD 样式（ARCHITECTURE §2：HUD 永远是 DOM 覆盖层，禁止 3D 贴图 UI） */
+
+#game-world-screen {
+    background: #0B1030;
+}
+
+#world-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.world-hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    color: #F5EEDF;
+    z-index: 5;
+}
+
+.world-hud .hidden {
+    display: none !important;
+}
+
+/* ─── 顶部信息条 #hud-top（GDD §6.1）────────────────────────── */
+#hud-top {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    user-select: none;
+}
+
+.wd-top-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.wd-top-sub {
+    font-size: 12px;
+    opacity: 0.78;
+    letter-spacing: 1px;
+}
+
+/* ─── 状态条 #hud-status：五枚芯片（GDD §6.2）───────────────── */
+#hud-status {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 46%;
+}
+
+.wd-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(11, 16, 48, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(6px);
+    transition: border-color 0.25s ease, color 0.25s ease;
+    user-select: none;
+}
+
+.wd-chip-icon {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+}
+
+.wd-chip-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+.wd-chip-text {
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.wd-chip.is-neutral { color: #B8B3AD; border-color: rgba(142, 138, 134, 0.55); }
+.wd-chip.is-neutral .wd-chip-icon { color: #8E8A86; }
+.wd-chip.is-positive { color: #F2D9A6; border-color: rgba(232, 184, 107, 0.7); }
+.wd-chip.is-positive .wd-chip-icon { color: #E8B86B; }
+.wd-chip.is-negative { color: #D7B4A6; border-color: rgba(156, 107, 90, 0.75); }
+.wd-chip.is-negative .wd-chip-icon { color: #9C6B5A; }
+.wd-chip.is-warning { color: #F0B7AE; border-color: rgba(194, 107, 94, 0.85); }
+.wd-chip.is-warning .wd-chip-icon { color: #C26B5E; }
+
+/* ─── 交互提示 #hud-prompt（GDD §6.3）───────────────────────── */
+#hud-prompt {
+    position: absolute;
+    bottom: 64px;
+    left: 50%;
+    transform: translate(-50%, 12px);
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: rgba(11, 16, 48, 0.72);
+    border: 1px solid rgba(232, 184, 107, 0.65);
+    color: #F5EEDF;
+    font-size: 15px;
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+#hud-prompt.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+#hud-prompt.toast {
+    border-color: rgba(194, 107, 94, 0.85);
+    background: rgba(48, 20, 24, 0.82);
+}
+
+/* ─── 对话框与抉择卡片 #hud-dialog（GDD §6.4）───────────────── */
+#hud-dialog {
+    position: absolute;
+    left: 50%;
+    bottom: 36px;
+    transform: translateX(-50%);
+    width: min(680px, 86vw);
+    max-height: 56vh;
+    overflow-y: auto;
+    padding: 18px 22px 20px;
+    border-radius: 16px;
+    background: rgba(12, 16, 38, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+    pointer-events: auto;
+}
+
+.wd-nameplate {
+    display: inline-block;
+    padding: 4px 14px;
+    margin-bottom: 12px;
+    border-left: 3px solid;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.wd-lines p {
+    margin: 0 0 8px;
+    font-size: 16px;
+    line-height: 1.8;
+    color: #F5EEDF;
+}
+
+.wd-line-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    opacity: 0.5;
+    text-align: right;
+}
+
+.wd-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.wd-choice {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(232, 184, 107, 0.55);
+    background: rgba(232, 184, 107, 0.1);
+    color: #F5EEDF;
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.15s ease;
+    font-family: inherit;
+}
+
+.wd-choice:hover:not(:disabled) {
+    background: rgba(232, 184, 107, 0.24);
+    transform: translateY(-1px);
+}
+
+.wd-choice:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.wd-choice.selected {
+    background: rgba(232, 184, 107, 0.4);
+    border-color: #E8B86B;
+}
+
+/* ─── 开始 / 指引 / 结局画面 #hud-start（GDD §7）────────────── */
+#hud-start {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at center, rgba(27, 20, 64, 0.62), rgba(11, 16, 48, 0.9));
+    pointer-events: auto;
+}
+
+.wd-start-card {
+    width: min(560px, 92vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 36px 34px;
+    border-radius: 20px;
+    background: rgba(16, 20, 46, 0.92);
+    border: 1px solid rgba(232, 184, 107, 0.4);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+    text-align: center;
+}
+
+.wd-start-title {
+    margin: 0 0 14px;
+    font-size: 30px;
+    letter-spacing: 4px;
+    color: #F2D9A6;
+}
+
+.wd-start-quote {
+    margin: 0 0 28px;
+    font-size: 15px;
+    line-height: 1.9;
+    color: #D8CFBE;
+    font-style: italic;
+}
+
+.wd-start-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+}
+
+.wd-primary,
+.wd-secondary {
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 16px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: filter 0.2s ease, transform 0.15s ease;
+}
+
+.wd-primary {
+    border: 1px solid #E8B86B;
+    background: linear-gradient(135deg, #E8B86B, #C98F4E);
+    color: #241A0C;
+    font-weight: 700;
+}
+
+.wd-secondary {
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.06);
+    color: #F5EEDF;
+}
+
+.wd-primary:hover,
+.wd-secondary:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+}
+
+.wd-start-foot {
+    margin: 26px 0 0;
+    font-size: 11px;
+    opacity: 0.55;
+}
+
+/* 操作指引弹层 */
+.wd-guide-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+    text-align: left;
+    font-size: 13px;
+}
+
+.wd-guide-table td {
+    padding: 9px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    line-height: 1.5;
+}
+
+.wd-guide-table td:first-child {
+    color: #E8B86B;
+    white-space: nowrap;
+    width: 38%;
+}
+
+.wd-guide-note {
+    margin: 6px 0;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #C9C0B0;
+}
+
+/* 结局画面 */
+.wd-ending-title {
+    margin: 0 0 18px;
+    font-size: 26px;
+    letter-spacing: 3px;
+    color: #F2D9A6;
+}
+
+.wd-ending-body {
+    margin: 0 0 28px;
+    font-size: 15px;
+    line-height: 2;
+    color: #E4DBCB;
+    text-align: left;
+}
+
+/* ─── 窗口收窄自适应（ARCHITECTURE §9.7：resize 不错位）────── */
+@media (max-width: 900px) {
+    #hud-status {
+        max-width: 70%;
+        gap: 6px;
+    }
+    .wd-chip-text { font-size: 11px; }
+    .wd-top-title { font-size: 17px; }
+    #hud-dialog { width: 92vw; bottom: 20px; }
+}

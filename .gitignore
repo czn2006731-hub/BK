@@ -1,0 +1,23 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+
+# 本地分享包（体积大，可由首页重新生成）
+.trae-html-share-packages/
+
+# 临时文件与本地配置
+.uploads/
+.screenshots/
+.trae/
+*.log
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# 编辑器
+.vscode/
+.idea/
+
+# Blender 视口截图等临时输出
+tools/blender/out/

@@ -1,0 +1,302 @@
+{
+  "generator": "tools/models/build.js",
+  "generatedAt": "2026-12-11T16:08:56.259Z",
+  "coordinateSystem": {
+    "up": "+Y",
+    "forward": "-Z",
+    "handedness": "right-handed",
+    "unit": "meter",
+    "pivotRule": "角色/道具原点在脚底或底部中心；星球原点在几何中心"
+  },
+  "style": "clay figurine, reference photo/",
+  "models": [
+    {
+      "file": "little_prince.glb",
+      "name": "little_prince",
+      "triangles": 7024,
+      "vertices": 4481,
+      "bytes": 196884,
+      "materials": [
+        "clay_dark",
+        "clay_trouser_green",
+        "clay_suit_green",
+        "clay_skin",
+        "clay_gold",
+        "clay_blush"
+      ],
+      "bounds": {
+        "min": [
+          -0.326,
+          -0.005,
+          -0.252
+        ],
+        "max": [
+          0.464,
+          1.596,
+          0.359
+        ]
+      },
+      "recommendedCollision": "capsule: r=0.22 h=1.10",
+      "pivot": "脚底中心"
+    },
+    {
+      "file": "rose_glass_dome.glb",
+      "name": "rose_glass_dome",
+      "triangles": 5928,
+      "vertices": 3514,
+      "bytes": 158996,
+      "materials": [
+        "clay_stem_green",
+        "clay_rose_deep",
+        "clay_rose_red",
+        "clay_glass"
+      ],
+      "bounds": {
+        "min": [
+          -0.31,
+          -0.004,
+          -0.32
+        ],
+        "max": [
+          0.37,
+          0.446,
+          0.36
+        ]
+      },
+      "recommendedCollision": "cylinder: r=0.34 h=0.34",
+      "pivot": "花盆底部中心"
+    },
+    {
+      "file": "fox.glb",
+      "name": "fox",
+      "triangles": 6728,
+      "vertices": 4104,
+      "bytes": 181908,
+      "materials": [
+        "clay_fox_orange",
+        "clay_cream",
+        "clay_dark"
+      ],
+      "bounds": {
+        "min": [
+          -0.195,
+          0.005,
+          -0.284
+        ],
+        "max": [
+          0.193,
+          0.933,
+          0.364
+        ]
+      },
+      "recommendedCollision": "box: 0.42×0.85×0.7",
+      "pivot": "脚底中心"
+    },
+    {
+      "file": "baobab_sprout.glb",
+      "name": "baobab_sprout",
+      "triangles": 2088,
+      "vertices": 1297,
+      "bytes": 58916,
+      "materials": [
+        "clay_stem_green",
+        "clay_wood_brown",
+        "clay_suit_green"
+      ],
+      "bounds": {
+        "min": [
+          -0.165,
+          -0.001,
+          -0.171
+        ],
+        "max": [
+          0.181,
+          0.368,
+          0.169
+        ]
+      },
+      "recommendedCollision": "cylinder: r=0.16 h=0.34",
+      "pivot": "土丘底部中心"
+    },
+    {
+      "file": "volcano.glb",
+      "name": "volcano",
+      "triangles": 1944,
+      "vertices": 1200,
+      "bytes": 54088,
+      "materials": [
+        "clay_rock_grey",
+        "clay_lava"
+      ],
+      "bounds": {
+        "min": [
+          -0.466,
+          -0.006,
+          -0.463
+        ],
+        "max": [
+          0.454,
+          0.45,
+          0.459
+        ]
+      },
+      "recommendedCollision": "cylinder: r=0.46 h=0.44",
+      "pivot": "底部中心"
+    },
+    {
+      "file": "telescope.glb",
+      "name": "telescope",
+      "triangles": 1784,
+      "vertices": 1076,
+      "bytes": 49924,
+      "materials": [
+        "clay_wood_brown",
+        "clay_metal",
+        "clay_glass"
+      ],
+      "bounds": {
+        "min": [
+          -0.112,
+          -0.006,
+          -0.425
+        ],
+        "max": [
+          0.187,
+          0.725,
+          0.162
+        ]
+      },
+      "recommendedCollision": "cylinder: r=0.2 h=0.6",
+      "pivot": "三脚架着地中心"
+    },
+    {
+      "file": "pilot.glb",
+      "name": "pilot",
+      "triangles": 6980,
+      "vertices": 4143,
+      "bytes": 188208,
+      "materials": [
+        "clay_pilot_brown",
+        "clay_skin",
+        "clay_metal",
+        "clay_glass",
+        "clay_scarf_red",
+        "clay_dark"
+      ],
+      "bounds": {
+        "min": [
+          -0.438,
+          -0.001,
+          -0.368
+        ],
+        "max": [
+          0.347,
+          1.085,
+          0.33
+        ]
+      },
+      "recommendedCollision": "box: 0.7×1.0×0.6",
+      "pivot": "跪姿最低点"
+    },
+    {
+      "file": "snake.glb",
+      "name": "snake",
+      "triangles": 1000,
+      "vertices": 633,
+      "bytes": 29044,
+      "materials": [
+        "clay_snake_olive",
+        "clay_dark"
+      ],
+      "bounds": {
+        "min": [
+          -0.394,
+          -0.004,
+          -0.143
+        ],
+        "max": [
+          0.49,
+          0.229,
+          0.142
+        ]
+      },
+      "recommendedCollision": "box: 0.85×0.2×0.3",
+      "pivot": "蛇身最低点"
+    },
+    {
+      "file": "well.glb",
+      "name": "well",
+      "triangles": 2516,
+      "vertices": 1527,
+      "bytes": 69456,
+      "materials": [
+        "clay_stone",
+        "clay_dark",
+        "clay_wood_brown"
+      ],
+      "bounds": {
+        "min": [
+          -0.377,
+          -0.004,
+          -0.375
+        ],
+        "max": [
+          0.395,
+          0.916,
+          0.375
+        ]
+      },
+      "recommendedCollision": "cylinder: r=0.37 h=0.63",
+      "pivot": "井底中心"
+    },
+    {
+      "file": "planet_b612.glb",
+      "name": "planet_b612",
+      "triangles": 13152,
+      "vertices": 6968,
+      "bytes": 326992,
+      "materials": [
+        "clay_sand_yellow",
+        "clay_rock_grey"
+      ],
+      "bounds": {
+        "min": [
+          -14.028,
+          -14.031,
+          -14.032
+        ],
+        "max": [
+          13.986,
+          14.031,
+          14.007
+        ]
+      },
+      "recommendedCollision": "sphere: r=14",
+      "pivot": "星球几何中心"
+    },
+    {
+      "file": "planet_earth_desert.glb",
+      "name": "planet_earth_desert",
+      "triangles": 8160,
+      "vertices": 4293,
+      "bytes": 202120,
+      "materials": [
+        "clay_sand_yellow"
+      ],
+      "bounds": {
+        "min": [
+          -60.236,
+          -60.337,
+          -60.209
+        ],
+        "max": [
+          60.096,
+          60.338,
+          60.144
+        ]
+      },
+      "recommendedCollision": "sphere: r=60",
+      "pivot": "星球几何中心"
+    }
+  ]
+}
