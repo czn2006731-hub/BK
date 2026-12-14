@@ -3,11 +3,11 @@
 // 职责边界：只搭建场景与 marker，不读输入、不写存档。
 (function (root) {
     'use strict';
-    var B612_RADIUS = 14, EARTH_SIZE = 120, B612_MAX_RADIUS = 8.5, EARTH_MAX_RADIUS = 55;
+    var B612_RADIUS = 10, EARTH_SIZE = 120, EARTH_MAX_RADIUS = 55;
 
     // ─── GDD §4 交互点完整配置表（台词、坐标、数值逐字采用，不得改写语义）────────────
     var INTERACTIONS = [
-        { id: 'b612_rose', planet: 'b612', position: [4, 0, 3], marker: 'rose', triggerRadius: 2.2,
+        { id: 'b612_rose', planet: 'b612', position: [0, 8.192, 5.736], marker: 'rose', triggerRadius: 2.2,
             prompt: '和玫瑰说话',
             dialog: { speaker: '玫瑰', lines: [
                 '你终于来了。你知道吗，在你来到这颗星球以前，我已经独自晒了很久的太阳。',
@@ -19,7 +19,7 @@
                 { id: 'ignore', text: '什么也不做，默默转身离开', effects: { roseWatered: 0 } },
                 { id: 'pluck', text: '摘下一片花瓣，夹进衣襟里', effects: { roseWatered: -1 } } ],
             once: true },
-        { id: 'b612_baobab', planet: 'b612', position: [-5, 0, 2], marker: 'baobab', triggerRadius: 2.2,
+        { id: 'b612_baobab', planet: 'b612', position: [1.769, 3.746, 9.101], marker: 'baobab', triggerRadius: 2.2,
             prompt: '处理猴面包树苗',
             dialog: { speaker: '旁白', lines: [
                 '泥土鼓起一小块，两瓣嫩绿的叶子正探头探脑。此刻它看起来无害极了。',
@@ -29,7 +29,7 @@
                 { id: 'pull', text: '趁它还小，连根拔除', effects: { baobabPulled: true } },
                 { id: 'leave', text: '留着吧，一株小苗能怎样', effects: { baobabPulled: false } } ],
             once: true },
-        { id: 'b612_volcano', planet: 'b612', position: [-3, 0, -5], marker: 'volcano', triggerRadius: 2.0,
+        { id: 'b612_volcano', planet: 'b612', position: [-4.217, 7.660, -4.851], marker: 'volcano', triggerRadius: 2.0,
             prompt: '清扫火山',
             dialog: { speaker: '旁白', lines: [
                 '两座活火山，一座死火山，整齐地立在星球背面。',
@@ -39,7 +39,7 @@
                 { id: 'sweep_careful', text: '像往常一样，三座都细细扫净', effects: {} },
                 { id: 'sweep_quick', text: '随便扫两下，能看见底就行', effects: {} } ],
             once: true },
-        { id: 'b612_telescope', planet: 'b612', position: [6, 0, -4], marker: 'telescope', triggerRadius: 2.0,
+        { id: 'b612_telescope', planet: 'b612', position: [5.841, 6.820, 4.401], marker: 'telescope', triggerRadius: 2.0,
             prompt: '看一场日落',
             dialog: { speaker: '旁白', lines: [
                 '把椅子挪动几步，就能再看一次日落。在 B612 上，一天可以看四十三次日落。',
@@ -233,65 +233,152 @@
         var remain = B612_RADIUS * B612_RADIUS - x * x - z * z;
         return remain > 0 ? Math.sqrt(remain) : 0;
     }
+    // 只在当前场景存活时挂载。两个 GLB 均内嵌材质，不依赖外部贴图。
+    function loadModel(owner, file, required, ready) {
+        var abort = new AbortController();
+        owner.userData.cancelLoad = function () { abort.abort(); };
+        owner.userData.modelStatus = 'loading';
+        fetch('assets/models/' + file, { signal: abort.signal }).then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.arrayBuffer();
+        }).then(function (buffer) {
+            return new Promise(function (resolve, reject) {
+                new THREE.GLTFLoader().parse(buffer, '', resolve, reject);
+            });
+        }).then(function (gltf) {
+            var model = gltf.scene;
+            if (abort.signal.aborted) { dispose({ scene: model }); return; }
+            var nodes = {};
+            required.forEach(function (key) { nodes[key] = model.getObjectByName(key); });
+            if (required.some(function (key) { return !nodes[key]; })) {
+                dispose({ scene: model });
+                throw new Error('模型缺少必要节点');
+            }
+            model.traverse(function (mesh) {
+                if (!mesh.isMesh) return;
+                mesh.castShadow = mesh.receiveShadow = true;
+                if (mesh.material.name === 'Crystal') {
+                    // r128 的透射在无环境贴图时会遮住花朵，用薄层透明玻璃替代。
+                    mesh.material.transmission = 0;
+                    mesh.material.transparent = true;
+                    mesh.material.opacity = 0.13;
+                    mesh.material.depthWrite = false;
+                    mesh.material.side = THREE.FrontSide;
+                    mesh.castShadow = false;
+                    mesh.renderOrder = 2;
+                }
+            });
+            ready(model, nodes);
+            owner.userData.modelStatus = 'ready';
+        }).catch(function (err) {
+            if (abort.signal.aborted) return;
+            owner.userData.modelStatus = 'fallback';
+            console.warn('保留简化模型', file, err);
+        });
+    }
+
     function buildB612(registry) {
         var scene = new THREE.Scene();
-        scene.add(skyDome('#F7C873', '#E88FA3', '#7A5C9E'));
-        scene.fog = new THREE.FogExp2('#E8B89A', 0.015);
-        var sun = new THREE.DirectionalLight('#FFD9A0', 1.0);
-        sun.position.set(18, 24, 10); sun.castShadow = true;
+        var sky = skyDome('#102647', '#254764', '#171939');
+        sky.material.map.encoding = THREE.sRGBEncoding;
+        scene.add(sky);
+        var stars = [];
+        for (var i = 0; i < 1900; i++) {
+            var v = new THREE.Vector3().setFromSphericalCoords(74, Math.acos(Math.random() * 2 - 1), Math.random() * Math.PI * 2);
+            stars.push(v.x, v.y, v.z);
+        }
+        var field = new THREE.BufferGeometry();
+        field.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3));
+        scene.add(new THREE.Points(field, new THREE.PointsMaterial({ color: 0xffedc7, size: 0.16 })));
+        var fallback = new THREE.Group();
+        scene.add(fallback);
+        var sun = new THREE.DirectionalLight('#ffdfb2', 0.97);
+        sun.position.set(23, 16, 8); sun.castShadow = true;
         sun.shadow.mapSize.set(1024, 1024);
+        sun.shadow.normalBias = 0.025;
+        sun.shadow.bias = -0.00025;
         sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
         sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
         scene.add(sun);
-        scene.add(new THREE.HemisphereLight('#F7C873', '#7A5C9E', 0.45));
-        scene.add(makeMesh(new THREE.SphereGeometry(B612_RADIUS, 40, 28), std('#D98E5A')));
+        var ambient = new THREE.HemisphereLight('#ffefdb', '#dbc9ff', 0.54);
+        scene.add(ambient);
+        fallback.add(makeMesh(new THREE.SphereGeometry(B612_RADIUS, 40, 28), std('#D98E5A')));
         for (var i = 0; i < 10; i++) { // 8~12 颗低面数石子
             var angle = Math.random() * Math.PI * 2;
             var radius = 2 + Math.random() * 6;
             var x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
             var stone = makeMesh(new THREE.DodecahedronGeometry(0.2 + Math.random() * 0.3, 0), std('#C47B4E'));
             stone.position.set(x, b612GroundProbe(x, z) + 0.1, z);
-            scene.add(stone);
+            fallback.add(stone);
         }
         // 曲面边缘暖色夕阳圆盘（带薄光晕）
         var sunset = new THREE.Group();
-        sunset.add(new THREE.Mesh(new THREE.CircleGeometry(3.2, 32),
-            new THREE.MeshBasicMaterial({ color: '#F2A65A', fog: false })));
-        sunset.add(new THREE.Mesh(new THREE.CircleGeometry(4.6, 32),
-            new THREE.MeshBasicMaterial({ color: '#FFD9A0', transparent: true, opacity: 0.3,
-                side: THREE.DoubleSide, fog: false })));
-        sunset.position.set(11, 9, -9);
-        sunset.lookAt(0, B612_RADIUS, 0);
+        var disc = document.createElement('canvas');
+        disc.width = disc.height = 256;
+        var brush = disc.getContext('2d');
+        var glow = brush.createRadialGradient(128, 128, 0, 128, 128, 128);
+        glow.addColorStop(0, '#fffce2');
+        glow.addColorStop(0.28, '#ffcf75');
+        glow.addColorStop(0.29, 'rgba(255,171,76,.6)');
+        glow.addColorStop(1, 'rgba(255,126,66,0)');
+        brush.fillStyle = glow;
+        brush.fillRect(0, 0, 256, 256);
+        var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: new THREE.CanvasTexture(disc), transparent: true, depthWrite: false, fog: false
+        }));
+        halo.scale.setScalar(17);
+        sunset.add(halo);
+        sunset.position.set(21, 33, -31);
         scene.add(sunset);
-        var sunsetBase = sunset.position.clone();
-        var assembled = assembleInteractions(scene, 'b612', function (marker, point) {
-            var x = point.position[0], z = point.position[2];
-            marker.position.set(x, b612GroundProbe(x, z), z);
+
+        var assembled = assembleInteractions(fallback, 'b612', function (marker, point) {
+            marker.position.fromArray(point.position).setLength(B612_RADIUS);
             marker.quaternion.setFromUnitVectors(
                 new THREE.Vector3(0, 1, 0), marker.position.clone().normalize());
         });
+        var anchors = { b612_rose: 'RosePot', b612_baobab: 'BaobabSprout',
+            b612_volcano: 'B612_Volcano_A', b612_telescope: 'Telescope' };
+        var blockers = [], extras = { spin: [], pulse: assembled.pulse };
+        var flags = {};
+        function applyFlags(next) {
+            flags = next;
+            assembled.markersById.b612_baobab.visible = flags.baobabPulled !== true;
+            var rose = assembled.markersById.b612_rose;
+            rose.scale.setScalar(flags.roseWatered === 1 ? 1.09 : 1);
+        }
+        loadModel(scene, 'b612_scene.glb', Object.values(anchors).concat([
+            'B612_Planet', 'B612_Volcano_B', 'B612_Volcano_C', 'RoseDome', 'Rose', 'Corolla', 'Chair', 'WateringCan', 'Spring',
+            'Windbreak_L', 'Windbreak_R', 'Roots_Telescope'
+        ]), function (model, nodes) {
+            scene.add(model);
+            model.updateMatrixWorld(true);
+            extras.nodes = nodes;
+            fallback.visible = false;
+            extras.pulse = [];
+            assembled.interactables.forEach(function (entry) {
+                var node = nodes[anchors[entry.id]];
+                entry.object = node;
+                entry.position = node.getWorldPosition(new THREE.Vector3());
+                if (entry.id === 'b612_volcano') {
+                    // 交互中心放在朝向花园的山脚，避免玩家必须进入山体。
+                    entry.position.lerp(nodes.RosePot.position, 0.22).setLength(B612_RADIUS);
+                }
+                assembled.markersById[entry.id] = node;
+            });
+            assembled.markersById.b612_rose = nodes.Rose;
+            ['B612_Volcano_A', 'B612_Volcano_B', 'B612_Volcano_C', 'RosePot', 'Telescope'].forEach(function (key, i) {
+                blockers.push({ center: nodes[key].getWorldPosition(new THREE.Vector3()),
+                    radius: [2.33, 2.82, 2.2, 0.8, 0.61][i] });
+            });
+            applyFlags(flags);
+        });
         return {
+            applyFlags: applyFlags, blockers: blockers, radius: B612_RADIUS,
             scene: scene, interactables: assembled.interactables,
             markersById: assembled.markersById, groundProbe: b612GroundProbe,
-            spawn: [0, B612_RADIUS, 0], maxRadius: B612_MAX_RADIUS,
-            extras: { spin: [], pulse: assembled.pulse },
-            /** GDD §3.3 日落下沉演出：3s 下沉后复位，纯演出不写 flag */
-            playSunset: function (onDone) {
-                var start = performance.now(), duration = 3000;
-                function step(now) {
-                    var progress = Math.min((now - start) / duration, 1);
-                    sunset.position.y = sunsetBase.y - progress * 6;
-                    sunset.lookAt(0, B612_RADIUS, 0);
-                    if (progress < 1) {
-                        scene.userData.sunsetRaf = requestAnimationFrame(step);
-                    } else {
-                        sunset.position.copy(sunsetBase);
-                        scene.userData.sunsetRaf = null;
-                        if (typeof onDone === 'function') onDone();
-                    }
-                }
-                scene.userData.sunsetRaf = requestAnimationFrame(step);
-            }
+            spawn: new THREE.Vector3(-0.91, 7.11, 6.97).setLength(B612_RADIUS).toArray(),
+            extras: extras,
+            lighting: { sun: sun, ambient: ambient, sky: sky, sunset: sunset }
         };
     }
 
@@ -334,7 +421,7 @@
      */
     function dispose(sceneHandle) {
         if (!sceneHandle || !sceneHandle.scene) return;
-        if (sceneHandle.scene.userData.sunsetRaf) cancelAnimationFrame(sceneHandle.scene.userData.sunsetRaf);
+        if (sceneHandle.scene.userData.cancelLoad) sceneHandle.scene.userData.cancelLoad();
         sceneHandle.scene.traverse(function (object) {
             if (object.geometry) object.geometry.dispose();
             var material = object.material;
@@ -353,6 +440,6 @@
     root.WorldScenes = {
         INTERACTIONS: INTERACTIONS, byPlanet: byPlanet,
         buildGalaxy: buildGalaxy, buildB612: buildB612, buildEarth: buildEarth,
-        dispose: dispose, B612_RADIUS: B612_RADIUS
+        loadModel: loadModel, dispose: dispose, B612_RADIUS: B612_RADIUS
     };
 })(typeof window !== 'undefined' ? window : this);

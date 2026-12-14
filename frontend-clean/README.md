@@ -12,14 +12,14 @@ frontend-clean/
 ├── js/world/               小王子 3D 状态、场景、交互物、控制器与编排
 ├── js/book-registry.js     书籍 ID、内容模式与初始状态的唯一清单
 ├── js/vendor/three/        Three.js r128 与后处理脚本（本地固定版本）
-├── assets/                 游戏背景、六张书籍封面与 11 个原型 GLB
+├── assets/                 游戏背景、六张书籍封面、11 个原型 GLB 与 2 个 Blender 导出模型
 ├── audio/bgm/bgm.mp3        当前使用的背景音乐
 └── tests/                  资源、语法、故事与存档验证
 ```
 
 ## 使用
 
-可直接用浏览器打开 `index.html`，或用已有的静态服务器将本目录作为站点根目录。需要接入原 JCEF 时，将 `BOOKEMU_FRONTEND` 指向本目录。
+使用静态服务器将本目录作为站点根目录。可在仓库根目录运行 `python tools/preview-game.py` 并打开 http://127.0.0.1:8612/ 。本地预览禁用缓存。发布时同步更新 `index.html` 中关卡脚本和样式的版本号，避免旧状态脚本和新关卡混用。直接双击 HTML 时，浏览器可能阻止读取 GLB。需要接入原 JCEF 时，将 `BOOKEMU_FRONTEND` 指向本目录。
 
 选书进入时由 `js/book-registry.js` 解析稳定的 `bookId`，并按 `mode` 分流：`arcs` 走手写故事弧（凡人修仙传），`segments` 走手写线性片段（沙丘），`ai` 走通用人生模拟。新建存档、人物面板、地点和境界都从该清单读取初始值，不再共用凡人修仙传的七玄门初始状态。
 
@@ -61,8 +61,17 @@ node tests/arc-engine.test.js
 
 ## 《小王子》学校比赛版本（2026年12月14日）
 
-书籍 `romance.xiaoWangZi` 使用 `world-3d` 模式，入口接入 `js/world/` 的五个模块。当前 Three.js 场景使用几何体原型；`assets/models/` 中 11 个 GLB 尚待加载与替换。GLTFLoader 文件已存在于本地 vendor，但当前 HTML 尚未引入。
+书籍 `romance.xiaoWangZi` 使用 `world-3d` 模式，入口接入 `js/world/` 的七个模块。登录后选择文学宇宙 → 小王子 → 开始旅程 → B612。当前星图仅开放 B612。存档在 B612 时，继续旅程会回到花园出生点并恢复选择结果。
 
-3D 模式当前采用独立单存档和预设对话；平台多槽位、完整历史、命运星轨和运行时 AI/三语/TTS 不视为已在该模式完成。新版 [GDD](../docs/little-prince/GDD.md) 规划 B612、点灯人、地理学家与地球四颗比赛星球及四颗扩展星球，增加操作谜题和关系任务；它们尚未写入业务代码。
+B612 使用本地 Three.js r128 GLTFLoader 加载 `b612_scene.glb` 和 `little_prince_clay.glb`，失败时分别回退到几何体。WASD 移动，点击画面后用鼠标转向，也可以用 Q / R 转向。空格跳跃，E 互动，F 返回星图。触屏可滑动视角并使用屏幕按钮。按 T 切换目标，G 开始或停止带路，也可以点击左上角的目标与带路按钮。带路只负责行走，靠近后按 E 或触屏“互动”执行动作。
 
-`photo/` 位于仓库根目录，按用户最新要求保存建模参考图及后续 3D 文件；本轮三张生成图已收录，见 [图片清单](../photo/README.md)。现有原型结构检查命令为在仓库根目录运行 `node tools/models/verify-glb.js`，2026年12月14日 11/11 通过；检查范围不含视觉、动作及游戏 E2E。
+- 玫瑰照料：拿壶 → 泉眼装水 → 移开玻璃罩 → 浇花 → 分别搬两片挡风屏至金圈放下。放置时自动对齐迎风位置。
+- 日落：选择日落，靠近躺椅坐下。天空由蜜橙色转至紫色，12 秒后记下一次日落。按 E、Esc 或点“起身”离开，之后可以再次观看。
+- 望远镜：清除树根，再观察闪光。星图会标记点灯人的航路，第二关仍为制作中。树苗和火山保留现有对话选项。
+- 存档：`WorldState.homeAction` 记录阶段、搬运中的屏、放置结果、航路与观景次数。`world-home.js` 在 `window.WorldHome` 注册模型控制和观景镜头。旧档保留浇花结果，未放的屏可以继续搬运。
+
+[日落](../docs/little-prince/asset-previews/b612/sunset.png) · [浇水](../docs/little-prince/asset-previews/b612/watering.png) · [星图](../docs/little-prince/asset-previews/b612/runtime-map.png) · [关卡实机](../docs/little-prince/asset-previews/b612/runtime.png) · [移动端模拟](../docs/little-prince/asset-previews/b612/runtime-mobile.png)
+
+3D 模式当前采用独立单存档和预设对话；平台多槽位、完整历史、命运星轨和运行时 AI/三语/TTS 不视为已在该模式完成。新版 [GDD](../docs/little-prince/GDD.md) 规划 B612、点灯人、地理学家与地球四颗比赛星球及四颗扩展星球，增加单灯代班、地图探索和关系任务；它们尚未写入业务代码。[美术方向与初始排版](../docs/little-prince/ART_DIRECTION.md) 统一完整圆球、八球球心同平面与首轮 26 张视觉审核图的要求。
+
+`photo/` 位于仓库根目录，按用户最新要求保存建模参考图及后续 3D 文件；[图片清单](../photo/README.md)列出首轮 26 张审核图和 3 张早期参考图。现有原型结构检查命令为在仓库根目录运行 `node tools/models/verify-glb.js`，2026年12月14日 13/13 通过；检查范围不含视觉、动作及游戏 E2E。

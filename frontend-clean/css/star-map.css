@@ -1,0 +1,190 @@
+/* 《小王子》星图选星界面 · 覆盖在 world canvas 之上的 HTML 层
+   层级：canvas(默认 0) < #world-star-map(2) < .world-hud(5) */
+
+#world-star-map {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: #070a18 url('../assets/world/star-map.png') center center / contain no-repeat;
+    overflow: hidden;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+#world-star-map.hidden {
+    display: none !important;
+}
+
+/* ─── 星球点击热点 ──────────────────────────────────────────── */
+.star-map-planet {
+    position: absolute;
+    transform: translate(-50%, -50%);
+
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+}
+
+/* 星球发光光圈：常显柔光 + 呼吸动画，hover 增强，不遮挡背景星球本体 */
+.star-map-planet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle,
+        rgba(255, 224, 160, 0.12) 0%,
+        rgba(255, 200, 110, 0.16) 42%,
+        rgba(255, 200, 110, 0) 70%);
+    box-shadow: 0 0 16px 2px rgba(255, 205, 120, 0.35);
+    animation: star-map-glow 3.2s ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+    pointer-events: none;
+}
+
+@keyframes star-map-glow {
+    0%, 100% {
+        opacity: 0.55;
+        box-shadow: 0 0 14px 1px rgba(255, 200, 110, 0.28);
+    }
+    50% {
+        opacity: 0.95;
+        box-shadow: 0 0 28px 6px rgba(255, 210, 130, 0.58);
+    }
+}
+
+.star-map-planet:hover::after,
+.star-map-planet:focus-visible::after {
+    transform: scale(1.14);
+    opacity: 1;
+}
+
+.star-map-planet__label {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 6px;
+    white-space: nowrap;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #F5EEDF;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+
+.star-map-planet:hover .star-map-planet__label,
+.star-map-planet:focus-visible .star-map-planet__label {
+    opacity: 1;
+}
+
+/* ─── 「旅程制作中」浮层 ─────────────────────────────────────── */
+.star-map-wip {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 8, 20, 0.66);
+    backdrop-filter: blur(2px);
+}
+
+.star-map-wip__card {
+    background: linear-gradient(160deg, #1a1f3a, #11152b);
+    border: 1px solid rgba(255, 224, 150, 0.35);
+    border-radius: 14px;
+    padding: 28px 34px;
+    text-align: center;
+    color: #F5EEDF;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    max-width: 360px;
+}
+
+.star-map-wip__title {
+    margin: 0 0 6px;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: #FFE09A;
+}
+
+.star-map-wip__tagline {
+    margin: 0 0 14px;
+    font-size: 13px;
+    opacity: 0.75;
+}
+
+.star-map-wip__body {
+    margin: 0 0 20px;
+    font-size: 14px;
+    line-height: 1.7;
+    opacity: 0.9;
+}
+
+.star-map-wip__back {
+    border: 1px solid rgba(255, 224, 150, 0.6);
+    background: rgba(255, 224, 150, 0.12);
+    color: #FFE09A;
+    padding: 8px 22px;
+    border-radius: 8px;
+    font-size: 14px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.star-map-wip__back:hover {
+    background: rgba(255, 224, 150, 0.24);
+}
+
+/* ─── 返回星云按钮 ──────────────────────────────────────────── */
+.star-map-back {
+    position: absolute;
+    top: 20px;
+    left: 22px;
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    border: 1px solid rgba(255, 224, 150, 0.45);
+    border-radius: 999px;
+    background: rgba(15, 18, 38, 0.55);
+    color: #FFE6B0;
+    font-size: 13px;
+    letter-spacing: 2px;
+    font-family: inherit;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.star-map-back:hover {
+    background: rgba(40, 44, 78, 0.75);
+    border-color: rgba(255, 224, 150, 0.85);
+    transform: translateX(-2px);
+}
+
+.star-map-back::before {
+    content: '\2190';
+    font-size: 15px;
+    line-height: 1;
+}
+
+.star-map-planet[data-planet="b612"] .star-map-planet__label {
+    opacity: 1;
+    margin-top: -14px;
+    pointer-events: auto;
+    background: rgba(18, 22, 48, .89);
+    border: 1px solid #efc680a8;
+    border-radius: 18px;
+    color: #ffe5b0;
+    padding: 5px 10px;
+}
+
+.star-map-planet.discovered .star-map-planet__label {
+    opacity: 1; padding: 5px 9px; border-radius: 16px; background: #201932e6; color: #ffdd98;
+}

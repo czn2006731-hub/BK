@@ -297,6 +297,91 @@
       },
       "recommendedCollision": "sphere: r=60",
       "pivot": "星球几何中心"
+    },
+    {
+      "file": "b612_scene.glb",
+      "name": "b612_scene",
+      "triangles": 34832,
+      "vertices": 18040,
+      "bytes": 747204,
+      "materials": [
+        "Sand",
+        "Ash",
+        "Pumice",
+        "Ember",
+        "Mist",
+        "Clay",
+        "Sprig",
+        "Bud",
+        "Wood",
+        "Peony",
+        "Cream",
+        "Brass",
+        "Stone",
+        "Earth",
+        "Wine",
+        "Ruby",
+        "Scarlet",
+        "Crystal",
+        "Pool",
+        "Lens",
+        "Slate"
+      ],
+      "bounds": {
+        "min": [
+          -9.99895,
+          -10.0,
+          -10.00437
+        ],
+        "max": [
+          10.00421,
+          11.07973,
+          10.26216
+        ]
+      },
+      "recommendedCollision": "sphere: r=10",
+      "pivot": "星球几何中心",
+      "generator": "tools/blender/scripts/04_clay_studio.py"
+    },
+    {
+      "file": "little_prince_clay.glb",
+      "name": "little_prince_clay",
+      "triangles": 11672,
+      "vertices": 5984,
+      "bytes": 229364,
+      "materials": [
+        "Moss",
+        "Peach",
+        "Leaf",
+        "Butter",
+        "Fern",
+        "Brow",
+        "Spark",
+        "Cheek",
+        "Pupil",
+        "Blush",
+        "Sun",
+        "Honey",
+        "Stitch",
+        "Boot",
+        "Sole",
+        "Silk"
+      ],
+      "bounds": {
+        "min": [
+          -0.50987,
+          0.0,
+          -0.2339
+        ],
+        "max": [
+          0.36221,
+          1.597,
+          0.29421
+        ]
+      },
+      "recommendedCollision": "capsule: r=0.22 h=1.10",
+      "pivot": "脚底中心",
+      "generator": "tools/blender/scripts/04_clay_studio.py"
     }
   ]
 }

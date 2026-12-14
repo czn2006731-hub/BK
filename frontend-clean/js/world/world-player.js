@@ -74,11 +74,51 @@
         var cape = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.62, 0.03), capeMaterial);
         cape.position.set(0, -0.31, 0); cape.castShadow = true; capePivot.add(cape);
 
+        var rig, elapsed = 0;
+        if (spherical) {
+            root.WorldScenes.loadModel(avatar, 'little_prince_clay.glb',
+                ['LittlePrince', 'Arm_L', 'Arm_R', 'Leg_L', 'Leg_R', 'Scarf'], function (model, nodes) {
+                    avatar.children.forEach(function (part) { part.visible = false; });
+                    avatar.add(model);
+                    rig = nodes;
+                });
+        }
+
         var keys = {};
         var yaw = 0;
-        var pitch = 0.35;
+        var pitch = spherical ? 0.28 : 0.35;
+        var heading = spherical ? -0.45 : 0;
+        var touch = null;
+        var goal = null;
+        var desired = new THREE.Vector3();
+        var carry = '';
+        var seated = false;
+        var previousSeat = new THREE.Vector3(), previousRotation = new THREE.Quaternion();
+        function turn(dx, dy) {
+            yaw -= dx * MOUSE_SENSITIVITY;
+            pitch = Math.max(spherical ? -0.19 : -PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + dy * MOUSE_SENSITIVITY));
+        }
+        function touchStart(e) {
+            if (inputLocked || e.pointerType !== 'touch') return;
+            domElement.setPointerCapture(e.pointerId);
+            touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        }
+        function touchMove(e) {
+            if (!touch || touch.id !== e.pointerId || inputLocked) return;
+            turn((e.clientX - touch.x) * 3, (e.clientY - touch.y) * 3);
+            touch.x = e.clientX;
+            touch.y = e.clientY;
+        }
+        function clearKeys() {
+            keys = {};
+            goal = null;
+            touch = null;
+            input.jump = input.interact = false;
+        }
         var hop = 0;
         var hopVelocity = 0;
+        var floorHeight = 0;
+        var supportProbe = null;
         var walkPhase = 0;
         var inputLocked = false;
 
@@ -92,19 +132,17 @@
         function onKeyDown(event) {
             if (inputLocked) return;
             keys[event.code] = true;
-            if (event.code === 'KeyE') input.interact = true;
-            if (event.code === 'Space') input.jump = true;
+            if (event.code === 'KeyE' && !event.repeat) input.interact = true;
+            if (/^(Key[WASDQR]|Arrow)/.test(event.code)) goal = null;
+            if (event.code === 'Space' && !event.repeat) input.jump = true;
         }
         function onKeyUp(event) {
             keys[event.code] = false;
-            if (event.code === 'Space') input.jump = false;
+
         }
         function onMouseMove(event) {
             if (inputLocked || !isPointerLocked()) return;
-            yaw -= event.movementX * MOUSE_SENSITIVITY;
-            pitch -= event.movementY * MOUSE_SENSITIVITY;
-            if (pitch > PITCH_LIMIT) pitch = PITCH_LIMIT;
-            if (pitch < -PITCH_LIMIT) pitch = -PITCH_LIMIT;
+            turn(event.movementX, event.movementY);
         }
 
         // 注册输入监听（P0 修复：处理函数定义后必须真正挂到 window 才生效；
@@ -113,12 +151,18 @@
             window.addEventListener('keydown', onKeyDown);
             window.addEventListener('keyup', onKeyUp);
             window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('blur', clearKeys);
+            domElement.addEventListener('pointerdown', touchStart);
+            domElement.addEventListener('pointermove', touchMove);
         }
 
         /** 请求指针锁；浏览器要求用户手势内调用，失败静默（HUD 会持续提示点击） */
         function lock() {
             try {
-                if (!isPointerLocked()) domElement.requestPointerLock();
+                if (!isPointerLocked() && domElement.requestPointerLock) {
+                    var request = domElement.requestPointerLock();
+                    if (request) request.catch(function () { /* 可用方向键转向 */ });
+                }
             } catch (err) {
                 /* 浏览器拒绝指针锁时保持键盘可用，不阻断流程 */
             }
@@ -135,7 +179,7 @@
         function setInputLocked(locked) {
             inputLocked = locked === true;
             if (inputLocked) {
-                keys = {};
+                clearKeys();
                 input.moveX = 0;
                 input.moveZ = 0;
             }
@@ -148,15 +192,42 @@
         var cameraTarget = new THREE.Vector3();
         var cameraOffset = new THREE.Vector3();
 
-        /** 构建当前法线切平面上的朝向基向量（球面/平面通用） */
+        var transport = new THREE.Quaternion();
+        var basis = new THREE.Matrix4();
+        var back = new THREE.Vector3();
+        var previous = new THREE.Vector3();
+        var push = new THREE.Vector3();
+        var radius = options.radius || root.WorldScenes.B612_RADIUS;
+        var blockers = options.blockers || [];
+        forward.set(0, 0, -1);
+
+        // 将上一帧切线沿球面平行移动，跨过两极时不重置朝向。
         function updateBasis() {
-            if (spherical) normal.copy(avatar.position).normalize();
-            else normal.set(0, 1, 0);
-            // 将世界 -Z 投影到法线切平面作为 yaw=0 时的前方
-            forward.set(0, 0, -1).addScaledVector(normal, normal.z).normalize();
-            right.crossVectors(forward, normal).normalize();
+            if (spherical) {
+                previous.copy(normal);
+                normal.copy(avatar.position).normalize();
+                transport.setFromUnitVectors(previous, normal);
+                forward.applyQuaternion(transport);
+            }
+            if (spherical) heading -= yaw;
             forward.applyAxisAngle(normal, yaw);
-            right.applyAxisAngle(normal, yaw);
+            yaw = 0;
+            right.crossVectors(forward, normal).normalize();
+            forward.crossVectors(normal, right).normalize();
+        }
+
+        function projectToSphere() {
+            avatar.position.setLength(radius);
+            for (var i = 0; i < blockers.length; i++) {
+                var b = blockers[i];
+                push.subVectors(avatar.position, b.center);
+                if (push.lengthSq() < b.radius * b.radius) {
+                    if (push.lengthSq() < 1e-8) push.copy(right);
+                    avatar.position.copy(b.center).add(push.setLength(b.radius)).setLength(radius);
+                }
+            }
+            avatar.position.setLength(radius + hop);
+            updateBasis();
         }
 
         /**
@@ -167,6 +238,8 @@
         function update(dt, surfaceY) {
             if (inputLocked) return;
             var step = Math.min(dt, 0.05);
+            if (keys.KeyZ) yaw += step * 2;
+            if (keys.KeyR) yaw -= step * 2;
             updateBasis();
 
             var moveX = 0;
@@ -175,6 +248,28 @@
             if (keys['KeyS'] || keys['ArrowDown']) moveZ -= 1;
             if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
             if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+            if (goal) {
+                if (avatar.position.distanceTo(goal) <= 1.52) goal = null;
+                else {
+                    desired.copy(goal).addScaledVector(normal, -goal.dot(normal)).normalize();
+                    // 花盆或山体挡住最短路线时，沿切线绕开。
+                    for (var k = 0; k < blockers.length; k++) {
+                        var wall = blockers[k];
+                        if (wall.center.distanceTo(goal) < wall.radius + 0.2) continue;
+                        push.subVectors(wall.center, avatar.position);
+                        if (push.length() > wall.radius + 0.68 || push.dot(desired) <= 0) continue;
+                        push.addScaledVector(normal, -push.dot(normal)).normalize();
+                        var cross = back.crossVectors(normal, push);
+                        desired.copy(cross.multiplyScalar(cross.dot(desired) < 0 ? -1 : 1)).addScaledVector(push, -0.08).normalize();
+                        break;
+                    }
+                    var angle = Math.atan2(-desired.dot(right), desired.dot(forward));
+                    yaw = THREE.MathUtils.clamp(angle, -step * 4, step * 4);
+                    updateBasis();
+                    moveX = desired.dot(right);
+                    moveZ = desired.dot(forward);
+                }
+            }
             input.moveX = moveX;
             input.moveZ = moveZ;
 
@@ -182,47 +277,74 @@
                 moveVector.set(0, 0, 0)
                     .addScaledVector(forward, moveZ)
                     .addScaledVector(right, moveX);
-                if (moveVector.lengthSq() > 0) moveVector.normalize().multiplyScalar(MOVE_SPEED * step);
+                if (moveVector.lengthSq() > 0) moveVector.normalize().multiplyScalar(MOVE_SPEED * step * (keys.ShiftLeft || keys.ShiftRight ? 1.45 : 1) * (carry ? .82 : 1));
                 avatar.position.add(moveVector);
             }
 
-            // 披风与围巾飘带随移动轻摆（纯演出：只调 rotation，不参与碰撞与位移）
-            if (moveX !== 0 || moveZ !== 0) walkPhase += step * 9;
-            var swing = Math.sin(walkPhase) * 0.14 + ((moveX !== 0 || moveZ !== 0) ? 0.1 : 0);
-            capePivot.rotation.x = 0.22 + swing;
-            scarfPivot.rotation.x = 0.08 + swing * 0.6;
+            var moving = moveX !== 0 || moveZ !== 0;
+            elapsed += step;
+            if (moving) {
+                walkPhase += step * 13;
+                heading = Math.atan2(-moveX, moveZ);
+            }
+            var stride = moving ? Math.sin(walkPhase) * 0.54 : 0;
+            if (rig) {
+                rig.Leg_L.rotation.x = stride;
+                rig.Leg_R.rotation.x = -stride;
+                rig.Arm_L.rotation.x = -stride * 0.72;
+                rig.Arm_R.rotation.x = stride * 0.72;
+                if (carry === 'can') rig.Arm_R.rotation.x = -0.6;
+                if (carry === 'screen') rig.Arm_R.rotation.x = rig.Arm_L.rotation.x = -1.25;
+                rig.Scarf.rotation.z = Math.sin(elapsed * 3) * 0.09;
+                rig.Scarf.rotation.y = moving ? 0.6 : 0.18;
+            } else {
+                capePivot.rotation.x = 0.22 + stride * 0.25;
+                scarfPivot.rotation.x = 0.08 + stride * 0.18;
+            }
 
-            // 水平活动半径钳制：B612 限球顶曲面，地球限沙面边界
+            // 只有平面沙漠需要水平活动范围限制
             var horizontal = Math.sqrt(avatar.position.x * avatar.position.x +
                 avatar.position.z * avatar.position.z);
-            if (horizontal > maxRadius && horizontal > 0) {
+            if (!spherical && horizontal > maxRadius && horizontal > 0) {
                 var scale = maxRadius / horizontal;
                 avatar.position.x *= scale;
                 avatar.position.z *= scale;
             }
 
             // 跳跃：沿地表法线方向的简单抛物运动
-            if (input.jump && hop === 0) hopVelocity = JUMP_SPEED;
-            if (hop > 0 || hopVelocity !== 0) {
-                hopVelocity -= GRAVITY * step;
-                hop += hopVelocity * step;
-                if (hop <= 0) { hop = 0; hopVelocity = 0; }
+            floorHeight = supportProbe ? supportProbe(avatar.position, hop) : 0;
+            if (input.jump && hop <= floorHeight + .025 && hopVelocity <= 0) {
+                hopVelocity = JUMP_SPEED * (carry === 'screen' ? .84 : 1);
             }
-            var groundY = typeof surfaceY === 'number' ? surfaceY : probe(avatar.position.x, avatar.position.z);
-            avatar.position.y = groundY + hop;
-
-            // 化身 up 对齐球面法线，并按 yaw 朝向移动前方
-            var align = new THREE.Quaternion().setFromUnitVectors(
-                new THREE.Vector3(0, 1, 0), normal);
-            var spin = new THREE.Quaternion().setFromAxisAngle(normal, yaw);
-            avatar.quaternion.copy(align).multiply(spin);
+            input.jump = false;
+            if (hop > 0 || hopVelocity !== 0) {
+                hopVelocity -= GRAVITY * step * (hopVelocity > 0 && !keys.Space ? 1.65 : 1);
+                hop += hopVelocity * step;
+                if (hop <= floorHeight && hopVelocity <= 0) { hop = floorHeight; hopVelocity = 0; }
+            }
+            if (spherical) projectToSphere();
+            else avatar.position.y = probe(avatar.position.x, avatar.position.z) + hop;
+            basis.makeBasis(right, normal, back.copy(forward).negate());
+            avatar.quaternion.setFromRotationMatrix(basis);
+            avatar.rotateY(heading);
 
             // 第三人称相机：目标在化身上方，偏移沿 -forward 抬升 pitch
-            cameraTarget.copy(avatar.position).addScaledVector(normal, 1.6);
+            cameraTarget.copy(avatar.position).addScaledVector(normal, spherical ? 1.05 : 1.6);
             cameraOffset.set(0, 0, 0)
                 .addScaledVector(forward, -Math.cos(pitch))
                 .addScaledVector(normal, Math.sin(pitch))
                 .multiplyScalar(CAMERA_DISTANCE);
+            // 山体在主角身后时缩短镜距，避免相机穿入山体。
+            for (var j = 0; j < blockers.length; j++) {
+                var obstacle = blockers[j];
+                if (obstacle.radius < 2) continue;
+                push.subVectors(obstacle.center, cameraTarget);
+                var along = push.dot(cameraOffset) / cameraOffset.length();
+                var delta = obstacle.radius * obstacle.radius - push.lengthSq() + along * along;
+                if (along > 0 && delta > 0) {
+                    cameraOffset.setLength(Math.min(cameraOffset.length(), Math.max(1.35, along - Math.sqrt(delta))));
+                }
+            }
             camera.position.copy(cameraTarget).add(cameraOffset);
             camera.up.copy(normal);
             camera.lookAt(cameraTarget);
@@ -234,18 +356,65 @@
                 window.removeEventListener('keydown', onKeyDown);
                 window.removeEventListener('keyup', onKeyUp);
                 window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('blur', clearKeys);
+                domElement.removeEventListener('pointerdown', touchStart);
+                domElement.removeEventListener('pointermove', touchMove);
             }
             setInputLocked(true);
             unlock();
-            avatar.traverse(function (object) {
-                if (object.geometry) object.geometry.dispose();
-                if (object.material) object.material.dispose();
-            });
+            root.WorldScenes.dispose({ scene: avatar });
         }
 
         return {
             object: avatar,
+            setSupport: function (probe) { supportProbe = probe; },
+            guide: function (target) { goal = target; },
+            guiding: function () { return !!goal; },
+            carry: function (item) { carry = item; },
+            pour: function (rose, tilt) {
+                if (!seated) {
+                    seated = true;
+                    previousSeat.copy(avatar.position);
+                    previousRotation.copy(avatar.quaternion);
+                }
+                avatar.position.set(-1.05, 0, .04).applyQuaternion(rose.quaternion).add(rose.position).setLength(radius);
+                avatar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), desired.copy(avatar.position).normalize());
+                avatar.rotateY(-Math.PI / 2);
+                if (rig) {
+                    rig.Leg_L.rotation.x = rig.Leg_R.rotation.x = 0;
+                    rig.Arm_R.rotation.x = -1.33 - tilt * .29;
+                    rig.Arm_L.rotation.x = -.24;
+                    rig.LittlePrince.rotation.set(-.10 * tilt, Math.PI, 0);
+                }
+            },
+            sit: function (chair, time) {
+                if (!seated) {
+                    seated = true;
+                    previousSeat.copy(avatar.position);
+                    previousRotation.copy(avatar.quaternion);
+                }
+                avatar.position.set(0, -0.235, 0.26).applyQuaternion(chair.quaternion).add(chair.position);
+                avatar.quaternion.copy(chair.quaternion);
+                avatar.rotateY(Math.PI);
+                if (rig) {
+                    rig.Leg_R.rotation.x = rig.Leg_L.rotation.x = -1.21;
+                    rig.Arm_R.rotation.x = rig.Arm_L.rotation.x = -0.64;
+                    rig.Scarf.rotation.z = 0.09 * Math.sin(time * 2);
+                    rig.LittlePrince.rotation.set(0.12, Math.PI, 0);
+                }
+            },
+            stand: function () {
+                if (!seated) return;
+                seated = false;
+                avatar.position.copy(previousSeat);
+                avatar.quaternion.copy(previousRotation);
+                if (rig) rig.LittlePrince.rotation.set(0, Math.PI, 0);
+            },
             input: input,
+            press: function (code, down) {
+                if (down) onKeyDown({ code: code });
+                else onKeyUp({ code: code });
+            },
             position: avatar.position,
             lock: lock,
             unlock: unlock,

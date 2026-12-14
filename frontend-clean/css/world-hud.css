@@ -347,3 +347,95 @@
     .wd-top-title { font-size: 17px; }
     #hud-dialog { width: 92vw; bottom: 20px; }
 }
+
+#world-canvas { touch-action: none; }
+#hud-status[hidden], #world-touch { display: none; }
+#hud-top { width: max-content; max-width: 95vw; text-align: center; }
+
+@media (max-width: 1000px) {
+    #hud-status { top: 78px; left: 12px; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+    #hud-prompt { bottom: 142px; font-size: 13px; }
+    .on-surface #hud-top .wd-top-sub { display: none; }
+    .on-surface #world-touch {
+        position: absolute; bottom: max(18px, env(safe-area-inset-bottom));
+        left: 10px; right: 10px; display: flex; align-items: end; gap: 5px;
+        user-select: none; touch-action: none;
+    }
+    #world-touch button {
+        pointer-events: auto; background: rgba(11,16,48,.68); color: #fff4da;
+        width: 45px; height: 45px; border: 1px solid #ffdf9877; border-radius: 50%;
+        font-size: 14px; padding: 0; touch-action: none;
+    }
+    #world-touch button:active { background: #705130; }
+    #world-touch .wd-arrows { display: grid; grid-template-columns: repeat(3, 45px); gap: 3px; margin-right: auto; }
+    #world-touch .wd-arrows button { font-size: 21px; }
+    #world-touch [data-key="KeyW"] { grid-column: 2; }
+    #world-touch [data-key="KeyA"] { grid-column: 1; }
+}
+
+/* B612 场景导航和观景字幕 */
+#home-guide[hidden], #home-cinema[hidden],
+.watching-sunset #hud-top, .watching-sunset #hud-status,
+.watching-sunset #world-touch { display: none; }
+#home-guide {
+    position: absolute; top: 90px; left: 18px; pointer-events: auto;
+    max-width: calc(100% - 36px); width: 322px;
+    background: rgba(12, 19, 40, .76); border: 1px solid #f5db9838;
+    border-radius: 16px; padding: 6px; box-sizing: border-box;
+    backdrop-filter: blur(10px);
+}
+.home-destinations { display: flex; gap: 2px; }
+#home-guide button, #home-rise {
+    color: inherit; font: inherit; font-size: 13px; cursor: pointer; border: 0;
+    background: transparent; border-radius: 11px; padding: 8px 4px;
+}
+.home-destinations button { flex: 1 0 auto; }
+#home-guide button[aria-pressed=true] { background: #f9d492; color: #372414; }
+#home-guide button:disabled { opacity: .62; cursor: default; }
+#home-guide button:disabled::after { content: "✓"; }
+#home-walk { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+#home-direction { color: #ffe1a1; padding: 0 5px; }
+#home-guide button:enabled:hover { box-shadow: inset 0 0 0 1px #ffe1a188; }
+#home-cinema { position: absolute; inset: 0; text-align: center; }
+#home-caption {
+    position: absolute; bottom: 9%; left: 6%; right: 6%;
+    font-family: "STKaiti", "KaiTi", serif; font-size: clamp(17px, 2vw, 25px);
+    color: #fff5dc; text-shadow: 0 1px 6px #351421, 0 1px 12px #250e18;
+    letter-spacing: .09em; line-height: 1.7;
+}
+#home-rise {
+    pointer-events: auto; position: absolute; top: 20px; right: 20px;
+    padding: 11px 23px; background: #27193270; border: 1px solid #ffdf9680;
+    border-radius: 24px;
+}
+@media (max-width: 1000px) {
+    #home-guide { top: 124px; left: 12px; max-width: calc(100% - 24px); }
+    #hud-status { max-width: 95%; }
+}
+@media (pointer:coarse), (max-width: 640px) {
+    #home-guide button { min-height: 42px; }
+    .on-surface #hud-status { top: 47px; }
+    .on-surface #home-guide { top: 91px; }
+}
+@media (max-height: 540px) {
+    .on-surface #hud-top, .on-surface #hud-status { display: none; }
+    .on-surface #home-guide { top: 6px; }
+}
+.home-action #hud-top, .home-action #hud-status, .home-action #world-touch { display: none; }
+.looking-through::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at center, transparent 0 33vmin, #ad8041 33.2vmin,
+        #2a1e18 33.6vmin, #0c0c17 36vmin);
+}
+@media (max-width: 460px) {
+    #hud-status .wd-chip { font-size: 12px; }
+    #home-guide button { font-size: 12px; }
+}
+
+#home-guide { max-width: min(380px, calc(100% - 24px)); }
+.home-destinations, .garden-tools, #garden-actions { display: flex; flex-wrap: wrap; gap: 3px; }
+.garden-tools { margin: 5px 0; }
+#garden-near { max-width: 135px; background: #18253a; color: #ffe4ac; border-radius: 6px; }
+#home-guide [hidden] { display: none; }

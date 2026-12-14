@@ -30,11 +30,52 @@
         keep_walking: { pointId: 'earth_well', effects: {} }
     };
 
+    // v1 旧档保留已浇水结果，仍可继续布置挡风屏。
+    function normalizeHome(data, watered) {
+        var h = data || {};
+        var stage = watered ? 4 : ([0, 1, 2, 3].includes(h.stage) ? h.stage : 0);
+        var placed = stage === 4 && [1, 2, 3].includes(h.placed) ? h.placed : 0;
+        return {
+            stage: stage, placed: placed,
+            carrying: stage === 4 && [1, 2].includes(h.carrying) && !(h.carrying & placed) ? h.carrying : 0,
+            roots: h.roots === true || h.route === true, route: h.route === true,
+            sunsets: Number.isSafeInteger(h.sunsets) && h.sunsets > 0 ? h.sunsets : 0
+        };
+    }
+
+    function homeProgress(state) {
+        return normalizeHome(state.home, state.flags.roseWatered === 1);
+    }
+
+    function homeAction(state, action) {
+        var h = homeProgress(state);
+        var steps = ['can', 'fill', 'uncover', 'pour'];
+        if (action === steps[h.stage] && h.stage < 4) {
+            h.stage++;
+        } else if (action === 'roots' && !h.roots) h.roots = true;
+        else if (action === 'observe' && h.roots && !h.route) h.route = true;
+        else if (action === 'sunset') h.sunsets++;
+        else if (h.stage === 4 && (action === 'left' || action === 'right')) {
+            var bit = action === 'left' ? 1 : 2;
+            if (h.carrying || (h.placed & bit)) return state;
+            h.carrying = bit;
+        } else if (action === 'place' && h.carrying) {
+            h.placed |= h.carrying;
+            h.carrying = 0;
+        } else return state;
+        var next = Object.assign({}, state, { home: h, updatedAt: Date.now() });
+        if (!next.startedAt) next.startedAt = next.updatedAt;
+        if (action === 'pour') return choose(next, 'water');
+        save(next);
+        return next;
+    }
+
     /** 返回初始存档状态（全新对象，避免引用共享） */
     function initial() {
         return {
             schemaVersion: SCHEMA_VERSION,
             scene: 'galaxy',
+            home: normalizeHome(),
             flags: { roseWatered: null, baobabPulled: null, pilotHelped: null, foxTamed: null, snakeHeard: null },
             visited: { b612: false, earth: false },
             usedInteractions: [],
@@ -87,6 +128,7 @@
         data.usedInteractions = Array.isArray(data.usedInteractions)
             ? data.usedInteractions.filter(function (id) { return typeof id === 'string'; })
             : [];
+        data.home = homeProgress(data);
         data.startedAt = typeof data.startedAt === 'number' ? data.startedAt : 0;
         data.updatedAt = typeof data.updatedAt === 'number' ? data.updatedAt : 0;
         return data;
@@ -149,6 +191,8 @@
             if (!next.startedAt) next.startedAt = now;
             next.updatedAt = now;
         }
+        if (current.garden) next.garden = current.garden;
+        next.home = normalizeHome(current.home, next.flags.roseWatered === 1);
         save(next);
         return next;
     }
@@ -188,6 +232,8 @@
         save: save,
         clear: clear,
         choose: choose,
+        homeProgress: homeProgress,
+        homeAction: homeAction,
         currentPlanet: currentPlanet,
         endingOf: endingOf
     };

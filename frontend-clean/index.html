@@ -7,9 +7,11 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/system-panel.css">
     <link rel="stylesheet" href="css/explore-life.css?v=20260726-avatar-message-delete">
-    <link rel="stylesheet" href="css/world-hud.css">
+    <link rel="stylesheet" href="css/world-hud.css?v=b612-20261214-3">
+    <link rel="stylesheet" href="css/star-map.css?v=b612-20261214-3">
     <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Sacramento&display=swap" rel="stylesheet">
     <script src="js/vendor/three/three.min.js"></script>
+    <script src="js/vendor/three/loaders/GLTFLoader.js"></script>
     <script src="js/vendor/three/shaders/CopyShader.js"></script>
     <script src="js/vendor/three/shaders/LuminosityHighPassShader.js"></script>
     <script src="js/vendor/three/postprocessing/EffectComposer.js"></script>
@@ -1223,10 +1225,44 @@
     <!-- 《小王子》3D 漫游世界（world-3d 模式，HUD 全为 DOM 覆盖层） -->
     <div id="game-world-screen" class="screen">
         <canvas id="world-canvas"></canvas>
+        <div id="world-star-map" class="hidden"></div>
         <div class="world-hud" id="world-hud">
             <div id="hud-top" class="world-hud-top"></div>
             <div id="hud-status" class="world-hud-status"></div>
             <div id="hud-prompt" class="world-hud-prompt"></div>
+            <div id="home-guide" hidden>
+                <div class="home-destinations" aria-label="选择目的地">
+                    <button type="button" data-home="garden">玫瑰</button>
+                    <button type="button" data-home="dusk">椅子</button>
+                    <button type="button" data-home="can">水壶</button>
+                    <button type="button" data-home="spring">泉眼</button>
+                    <button type="button" data-home="route">望远镜</button>
+                    <button type="button" data-home="sprout">树苗</button>
+                    <button type="button" data-home="volcano">火山</button>
+                </div>
+                <button type="button" id="home-walk"><span id="home-goal"></span><span id="home-direction"></span></button>
+                <div class="garden-tools">
+                    <select id="garden-near" aria-label="选择附近物件"></select>
+                    <button type="button" id="garden-carry">搬起 Q</button>
+                    <button type="button" id="garden-turn">旋转 ↻</button>
+                </div>
+                <div id="garden-actions" aria-label="可用动作"></div>
+            </div>
+            <div id="home-cinema" hidden>
+                <div id="home-caption"></div>
+                <button type="button" id="home-rise">起身</button>
+            </div>
+            <div id="world-touch" aria-label="触屏操作">
+                <div class="wd-arrows">
+                    <button type="button" data-key="KeyW" aria-label="前进">↑</button>
+                    <button type="button" data-key="KeyA" aria-label="向左">←</button>
+                    <button type="button" data-key="KeyS" aria-label="后退">↓</button>
+                    <button type="button" data-key="KeyD" aria-label="向右">→</button>
+                </div>
+                <button type="button" data-key="Space">跳跃</button>
+                <button type="button" data-key="KeyE">互动</button>
+                <button type="button" data-key="KeyF">星图</button>
+            </div>
             <div id="hud-dialog" class="world-hud-dialog hidden"></div>
             <div id="hud-start" class="world-hud-start hidden"></div>
         </div>
@@ -1246,10 +1282,13 @@
     <script src="js/game-data-dune.js"></script>
     <script src="js/game-data-fanren.js"></script>
     <script src="js/i18n-runtime.js"></script>
-    <script src="js/world/world-state.js"></script>
-    <script src="js/world/world-markers.js"></script>
-    <script src="js/world/world-scenes.js"></script>
-    <script src="js/world/world-player.js"></script>
-    <script src="js/world/world-main.js"></script>
+    <!-- 关卡脚本和样式使用同一发布版本，避免命中不兼容的旧缓存。 -->
+    <script src="js/world/world-state.js?v=b612-20261214-3"></script>
+    <script src="js/world/star-map.js?v=b612-20261214-3"></script>
+    <script src="js/world/world-markers.js?v=b612-20261214-3"></script>
+    <script src="js/world/world-scenes.js?v=b612-20261214-3"></script>
+    <script src="js/world/world-player.js?v=b612-20261214-3"></script>
+    <script src="js/world/world-home.js?v=b612-20261214-3"></script>
+    <script src="js/world/world-main.js?v=b612-20261214-3"></script>
 </body>
 </html>

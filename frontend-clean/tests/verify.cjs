@@ -13,19 +13,27 @@ const scripts = () => [...html().matchAll(/<script\b[^>]*\bsrc="([^"?#]+)(?:[?#]
     .filter(source => !/^https?:/.test(source))
     .filter(source => !source.startsWith('js/vendor/three/'));
 
-test('入口保留当前的十八个业务脚本及其加载顺序', () => {
+test('入口保留当前的二十一个业务脚本及其加载顺序', () => {
     assert.deepEqual(scripts(), [
         'js/explore-life.js', 'js/bgm.js', 'js/main.js', 'js/book-registry.js', 'js/nebula.js',
         'js/constellation.js', 'js/ai-service.js', 'js/arc-engine.js',
         'js/game.js', 'js/tts.js', 'js/system-panel.js',
         'js/game-data-dune.js', 'js/game-data-fanren.js', 'js/i18n-runtime.js',
-        'js/world/world-state.js', 'js/world/world-markers.js', 'js/world/world-scenes.js',
-        'js/world/world-player.js', 'js/world/world-main.js'
+        'js/world/world-state.js', 'js/world/star-map.js', 'js/world/world-markers.js', 'js/world/world-scenes.js',
+        'js/world/world-player.js', 'js/world/world-home.js', 'js/world/world-main.js'
     ]);
     for (const id of ['login-screen', 'main-screen', 'book-screen', 'game-screen',
         'explore-life-screen', 'fate-trail-overlay', 'system-panel']) {
         assert(html().includes(`id="${id}"`), `缺少界面 ${id}`);
     }
+});
+
+test('B612 的场景、状态和界面资源共用发布版本，避免旧脚本与新场景混用', () => {
+    const assets = [...html().matchAll(/(?:src|href)="((?:js\/world\/|css\/(?:world-hud|star-map))[^"]+)"/g)]
+        .map(match => new URL(match[1], 'http://localhost/'));
+    assert.equal(assets.length, 9);
+    const versions = assets.map(asset => asset.searchParams.get('v'));
+    assert.ok(versions.every(version => version && version === versions[0]));
 });
 
 test('HTML、CSS 和脚本引用的本地资源全部存在', () => {
@@ -52,7 +60,7 @@ test('精简目录不携带后端、历史前端和未使用的音频', () => {
         'audio/bgm/bgm.ncm', 'audio/bgm/doupocangqiong.mp3', 'audio/quotes']) {
         assert(!fs.existsSync(path.join(root, relative)), `不应携带 ${relative}`);
     }
-    // 递归统计 js 目录业务脚本（vendor 第三方目录不计入），含 js/world/ 五个新模块共 19 个
+    // 递归统计 js 目录业务脚本（vendor 第三方目录不计入），含 js/world/ 七个模块共 21 个
     function listBusinessScripts(dir) {
         const result = [];
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -66,7 +74,7 @@ test('精简目录不携带后端、历史前端和未使用的音频', () => {
         }
         return result;
     }
-    assert.equal(listBusinessScripts(path.join(root, 'js')).length, 19);
+    assert.equal(listBusinessScripts(path.join(root, 'js')).length, 21);
 });
 
 test('全部交付脚本通过 JavaScript 语法检查', () => {
@@ -232,4 +240,148 @@ test('WorldState endingOf 三种结局可复现且未到水井不判结局', () 
     assert.equal(WorldState.endingOf(WorldState.initial()), null);
     const onlyWell = WorldState.choose(WorldState.initial(), 'go_back');
     assert.equal(WorldState.endingOf(onlyWell), 'traveler');
+});
+
+test('B612 实际 GLB 节点绑定、交互和跨极移动', async () => {
+    const THREE = require('../js/vendor/three/three.min.js');
+    const { TextDecoder } = require('node:util');
+    const noop = () => {};
+    const context = vm.createContext({
+        THREE, console, AbortController, TextDecoder, setTimeout, clearTimeout,
+        document: { createElement: () => ({ getContext: () => ({
+            fillRect: noop,
+            createLinearGradient: () => ({ addColorStop: noop }),
+            createRadialGradient: () => ({ addColorStop: noop })
+        }) }) },
+        fetch: async file => ({ ok: true, arrayBuffer: async () => {
+            const data = fs.readFileSync(path.join(root, file));
+            return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+        } })
+    });
+    context.self = context;
+    const modules = ['vendor/three/loaders/GLTFLoader', 'world/world-markers', 'world/world-scenes', 'world/world-player', 'world/world-home'];
+    for (const file of modules) vm.runInContext(read('js/' + file + '.js'), context);
+    const level = context.WorldScenes.buildB612();
+    const camera = new THREE.PerspectiveCamera();
+    const player = context.WorldPlayer.create(camera, {}, level.groundProbe, {
+        spherical: true, radius: level.radius, blockers: level.blockers
+    });
+    player.position.fromArray(level.spawn);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(level.scene.userData.modelStatus, 'ready');
+    assert.equal(player.object.userData.modelStatus, 'ready');
+    assert.equal(level.interactables.length, 4);
+    for (const entry of level.interactables) {
+        assert.ok(entry.position && Math.abs(entry.position.length() - 10) < 0.02, entry.id);
+        assert.ok(level.scene.getObjectByName(entry.object.name));
+    }
+    level.applyFlags({ baobabPulled: true, roseWatered: 1 });
+    assert.equal(level.scene.getObjectByName('BaobabSprout').visible, false);
+    assert.ok(level.scene.getObjectByName('Rose').scale.x > 1);
+    const home = context.WorldHome.create(level, player, camera);
+    const world = loadWorldState(createWorldStorage());
+    const legacy = world.initial();
+    legacy.scene = 'b612';
+    legacy.visited.b612 = true;
+    delete legacy.home;
+    world.save(legacy);
+    let state = world.load();
+    assert.equal(state.home.stage, 0);
+    assert.deepEqual(state.home, world.homeProgress(legacy));
+    const spawn = player.position.clone();
+    player.press('KeyS', true);
+    for (let i = 0; i < 10; i++) {
+        player.update(1 / 60);
+        home.tick(state.home, 1 / 60);
+        home.scan(state);
+    }
+    player.press('KeyS', false);
+    assert.ok(player.position.distanceTo(spawn) > .9, '旧存档进入后能持续移动');
+    function walkTo(id) {
+        let result = home.scan(state);
+        assert.equal(result.focus.id, id);
+        home.guide();
+        for (let step = 0; player.guiding() && step < 600; step++) {
+            player.update(1 / 60);
+        }
+        assert.equal(player.guiding(), false, '带路未能抵达 ' + id);
+        result = home.scan(state);
+        assert.equal(result.pending?.id, id);
+    }
+    home.select('dusk');
+    walkTo('chair');
+    const before = player.position.clone();
+    home.act('chair');
+    home.tick(state.home, 6);
+    assert.ok(player.position.distanceTo(level.extras.nodes.Chair.position) < 0.6);
+    home.stand();
+    assert.ok(player.position.distanceTo(before) < 0.001);
+    home.select('garden');
+    for (const id of ['can', 'fill', 'uncover', 'pour', 'left', 'place', 'right', 'place', 'roots', 'observe']) {
+        walkTo(id);
+        home.act(id);
+        state = world.homeAction(state, id);
+        home.tick(state.home, 4);
+    }
+    assert.equal(state.home.placed, 3);
+    assert.equal(state.home.route, true);
+    assert.equal(level.extras.nodes.Roots_Telescope.visible, false);
+    player.dispose();
+    const walker = context.WorldPlayer.create(camera, {}, level.groundProbe, {
+        spherical: true, radius: level.radius, blockers: level.blockers
+    });
+    // 选择无遮挡的大圆，沿经线穿过两个 Z 轴极点并回到起点。
+    level.blockers.length = 0;
+    walker.position.set(0, 10, 0);
+    walker.press('KeyW', true);
+    let lowest = 10;
+    const last = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < 629; i++) {
+        walker.update(1 / 60);
+        assert.ok(Math.abs(walker.position.length() - 10) < 1e-6);
+        assert.ok(camera.up.dot(last) > 0.999);
+        last.copy(camera.up);
+        lowest = Math.min(lowest, walker.position.y);
+    }
+    assert.ok(lowest < -9.99 && walker.position.y > 9.99);
+    walker.dispose();
+    context.WorldScenes.dispose(level);
+});
+
+test('B612 照料、搬运和航路分别存档，不能跳过取水或重复放置', () => {
+    const world = loadWorldState(createWorldStorage());
+    let state = world.initial();
+    const act = action => {
+        state = world.homeAction(state, action);
+        assert.deepEqual(world.load().home, state.home);
+    };
+    assert.equal(world.homeAction(state, 'pour'), state);
+    assert.equal(world.homeAction(state, 'observe'), state);
+    act('roots');
+    act('observe');
+    assert.equal(state.home.route, true);
+    assert.equal(state.flags.roseWatered, null);
+    act('can');
+    act('fill');
+    state = world.choose(state, 'pull');
+    assert.equal(world.load().home.stage, 2);
+    act('uncover');
+    assert.equal(state.flags.roseWatered, null);
+    act('pour');
+    assert.equal(state.flags.roseWatered, 1);
+    act('right');
+    act('sunset');
+    assert.equal(world.load().home.carrying, 2);
+    act('place');
+    assert.equal(world.homeAction(state, 'right'), state);
+    act('left');
+    act('place');
+    assert.equal(world.load().home.placed, 3);
+    assert.equal(world.load().home.sunsets, 1);
+    assert.equal(world.load().home.route, true);
+    const legacy = world.initial();
+    delete legacy.home;
+    legacy.flags.roseWatered = 1;
+    world.save(legacy);
+    assert.equal(world.load().home.stage, 4);
 });
